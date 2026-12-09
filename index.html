@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brew & Bite Cafe — Smart QR Menu & WhatsApp Ordering</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --brand: #d97706;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --whatsapp: #25d366;
+    }
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 120px; transition: background 0.25s, color 0.25s; }
+    .hidden { display: none !important; }
+
+    /* Top Mode Bar */
+    .demo-bar {
+      background: #111827;
+      color: #f9fafb;
+      padding: 8px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.78rem;
+      position: sticky;
+      top: 0;
+      z-index: 60;
+    }
+    .demo-pill { background: #f59e0b; color: #111827; font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 0.7rem; }
+    .demo-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mode-btn {
+      background: #1f2937;
+      color: #e5e7eb;
+      border: 1px solid #374151;
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-btn.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+    /* Banners */
+    .closed-banner { background: #dc2626; color: #fff; text-align: center; padding: 9px; font-weight: 600; font-size: 0.85rem; }
+    .hh-banner { background: linear-gradient(90deg, #7c3aed, #db2777); color: #fff; text-align: center; padding: 8px; font-size: 0.82rem; font-weight: 600; }
+
+    /* Header */
+    .app-header { background: var(--card); padding: 14px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+    .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .header-top h1 { font-size: 1.25rem; color: var(--brand); font-weight: 700; }
+    .table-badge { background: var(--brand); color: #fff; padding: 2px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; display: inline-block; margin-top: 2px; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    .icon-btn { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 11px; border-radius: 8px; cursor: pointer; font-size: 0.82rem; font-weight: 600; }
+
+    /* Search & Veg */
+    .search-bar-wrap { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+    .search-bar-wrap input[type="text"] { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+    .veg-toggle { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .veg-dot { width: 10px; height: 10px; border-radius: 50%; background: #16a34a; display: inline-block; }
+
+    /* Offers Strip */
+    .offers-strip { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
+    .offer-pill { background: #fef3c7; color: #92400e; padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; border: 1px dashed #f59e0b; display: flex; align-items: center; gap: 6px; }
+    .offer-timer { background: #b45309; color: #fff; padding: 1px 6px; border-radius: 5px; font-size: 0.7rem; }
+
+    /* Categories */
+    .category-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+    .cat-btn { padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.82rem; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .cat-btn.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+    /* Menu Grid & Smart Image Fit (No Awkward Zoom/Crop) */
+    .menu-container { max-width: 980px; margin: 16px auto; padding: 0 14px; }
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; }
+    .dish-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+    .dish-card.sold-out { opacity: 0.58; filter: grayscale(0.75); }
+    .dish-img-wrap {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+    .dish-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .dish-body { padding: 12px; }
+    .dish-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    .type-badge { font-size: 0.72rem; font-weight: 700; }
+    .bestseller-tag { background: #fef08a; color: #854d0e; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+    .soldout-tag { background: #dc2626; color: #fff; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+    .dish-title { font-size: 1rem; font-weight: 600; margin-bottom: 4px; }
+    .dish-desc { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; line-height: 1.4; }
+    .dish-tags { font-size: 0.72rem; color: var(--brand); font-weight: 600; }
+    .dish-footer { display: flex; justify-content: space-between; align-items: center; padding: 0 12px 12px; }
+    .dish-price { font-size: 1.05rem; font-weight: 700; color: var(--brand); }
+    .add-btn { background: var(--brand); color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.82rem; }
+    .add-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    /* Quick Service Floating Buttons */
+    .quick-service-bar { position: fixed; bottom: 82px; right: 14px; display: flex; flex-direction: column; gap: 8px; z-index: 25; }
+    .service-btn { border: none; padding: 9px 14px; border-radius: 24px; font-size: 0.78rem; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+    .waiter-btn { background: #0284c7; color: #fff; }
+    .bill-btn { background: #7c3aed; color: #fff; }
+
+    /* Zomato/Swiggy Style Floating Cart + Offer Unlock Nudge */
+    .floating-cart-wrap {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 620px;
+      z-index: 30;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .cart-nudge-strip {
+      background: #1e293b;
+      color: #fde68a;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 6px 14px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .cart-nudge-strip.unlocked { background: #15803d; color: #ffffff; }
+    .floating-cart {
+      background: var(--brand);
+      color: #fff;
+      padding: 13px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+    .view-cart-cta { font-weight: 700; font-size: 0.9rem; }
+
+    /* Footer */
+    .cafe-footer { text-align: center; padding: 24px 14px; border-top: 1px solid var(--border); margin-top: 30px; color: var(--muted); font-size: 0.82rem; }
+    .social-links { display: flex; justify-content: center; gap: 16px; margin: 10px 0; flex-wrap: wrap; }
+    .social-links a { color: var(--brand); text-decoration: none; font-weight: 600; }
+
+    /* Modals */
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.62); display: flex; justify-content: center; align-items: flex-end; z-index: 70; }
+    .modal-card { background: var(--card); width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 18px; max-height: 90vh; overflow-y: auto; }
+    @media (min-width: 600px) { .modal { align-items: center; } .modal-card { border-radius: 16px; } }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .close-btn { background: none; border: none; font-size: 1.25rem; color: var(--text); cursor: pointer; }
+    .option-group { margin-bottom: 14px; }
+    .option-group h4 { font-size: 0.88rem; margin-bottom: 6px; color: var(--brand); }
+    .option-row { display: flex; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; cursor: pointer; font-size: 0.85rem; }
+
+    /* Inputs & Cart */
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 0.8rem; margin-bottom: 4px; color: var(--muted); }
+    input, select, textarea { width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.88rem; }
+    .cart-item-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+    .qty-controls { display: flex; align-items: center; gap: 8px; }
+    .qty-btn { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-weight: 700; cursor: pointer; }
+
+    /* Zomato / Swiggy Style Offer Unlock Cards inside Cart */
+    .swiggy-offer-section { margin: 12px 0; }
+    .swiggy-offer-section h4 { font-size: 0.86rem; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    .offer-card-item {
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      transition: 0.2s;
+    }
+    .offer-card-item.unlocked { border-color: #16a34a; background: rgba(22, 163, 74, 0.06); }
+    .offer-card-item.applied { border-color: #16a34a; background: rgba(22, 163, 74, 0.14); }
+    .offer-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .coupon-badge { background: #fef3c7; color: #92400e; border: 1px dashed #d97706; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 0.78rem; }
+    .offer-card-item.unlocked .coupon-badge { background: #dcfce7; color: #166534; border-color: #16a34a; }
+    .progress-track { width: 100%; height: 6px; background: #cbd5e1; border-radius: 10px; overflow: hidden; margin: 8px 0 5px; }
+    .progress-fill { height: 100%; background: #16a34a; transition: width 0.3s ease; }
+    .unlock-hint { font-size: 0.76rem; font-weight: 600; color: #d97706; }
+    .unlock-hint.done { color: #16a34a; }
+    .apply-pill-btn { background: #16a34a; color: #fff; border: none; padding: 5px 12px; border-radius: 7px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+    .remove-pill-btn { background: #dc2626; color: #fff; border: none; padding: 5px 10px; border-radius: 7px; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+    .quick-add-upsell { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .upsell-chip { background: var(--card); border: 1px solid var(--brand); color: var(--brand); padding: 3px 9px; border-radius: 14px; font-size: 0.72rem; font-weight: 600; cursor: pointer; }
+
+    .bill-summary { background: var(--bg); padding: 12px; border-radius: 10px; margin-top: 8px; }
+    .bill-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; }
+    .discount-row { color: #16a34a; font-weight: 600; }
+    .total-row { font-weight: 700; font-size: 1rem; border-top: 1px solid var(--border); padding-top: 6px; margin-top: 6px; }
+
+    /* UPI QR Box */
+    .upi-box { background: var(--bg); border: 1px dashed var(--brand); border-radius: 12px; padding: 12px; margin-top: 12px; text-align: center; }
+    .upi-box h4 { font-size: 0.86rem; color: var(--brand); margin-bottom: 4px; }
+    .upi-qr-wrap { display: flex; justify-content: center; margin: 8px 0; background: #fff; padding: 8px; border-radius: 8px; width: fit-content; margin-inline: auto; }
+
+    /* Buttons */
+    .primary-btn { background: var(--brand); color: #fff; border: none; padding: 10px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    .secondary-btn { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 0.82rem; display: inline-block; text-align: center; }
+    .whatsapp-btn { background: var(--whatsapp); color: #fff; border: none; padding: 12px 16px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    .review-btn { display: block; background: #2563eb; color: #fff; padding: 11px; border-radius: 10px; text-decoration: none; font-weight: 700; margin: 12px 0; }
+    .danger-btn { background: #dc2626; color: #fff; border: none; padding: 7px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .text-btn { background: none; border: none; color: var(--muted); cursor: pointer; margin-top: 8px; text-decoration: underline; display: inline-block; }
+    .full-width { width: 100%; }
+    .center-text { text-align: center; }
+    .success-icon { font-size: 2.5rem; margin-bottom: 6px; }
+
+    /* Admin Login & Panel */
+    .login-box-wrap { max-width: 390px; margin: 50px auto; padding: 0 16px; }
+    .login-card { background: var(--card); padding: 26px; border-radius: 16px; border: 1px solid var(--border); text-align: center; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.06); }
+    .error-text { color: #dc2626; font-size: 0.82rem; font-weight: 600; }
+
+    .builder-wrap { max-width: 980px; margin: 18px auto; padding: 0 16px; }
+    .builder-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .card-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .builder-item-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid var(--border); padding: 10px 0; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .tag-chip { background: var(--bg); border: 1px solid var(--border); padding: 6px 12px; border-radius: 20px; font-size: 0.82rem; display: flex; align-items: center; gap: 8px; }
+    .img-preview { width: 120px; height: 90px; object-fit: contain; background: var(--card); border-radius: 10px; border: 1px solid var(--border); margin-top: 8px; display: block; }
+    .helper-hint { font-size: 0.74rem; color: var(--muted); margin-top: 3px; }
+
+    /* Toast */
+    .toast { position: fixed; top: 52px; right: 16px; background: #111827; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 0.85rem; font-weight: 600; z-index: 90; box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
+  </style>
+</head>
+<body>
+
+
+
+  <div id="toastBox" class="toast hidden"></div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 1: CUSTOMER QR MENU                                  -->
+  <!-- ========================================================= -->
+  <div id="customerAppView">
+    <div id="closedBanner" class="closed-banner hidden"></div>
+    <div id="happyHourBanner" class="hh-banner hidden"></div>
+
+    <header class="app-header">
+      <div class="header-top">
+        <div>
+          <h1 id="cafeNameDisplay">The Roast & Crumb Cafe</h1>
+          <span class="table-badge" id="tableBadge">Table #1</span>
+        </div>
+        <div class="header-actions">
+          <button id="langToggle" class="icon-btn" title="Switch Language">हिंदी</button>
+          <button id="themeToggle" class="icon-btn" title="Toggle Theme">🌙</button>
+        </div>
+      </div>
+
+      <div class="search-bar-wrap">
+        <input type="text" id="searchInput" placeholder="Search coffee, burgers, desserts..." />
+        <label class="veg-toggle">
+          <input type="checkbox" id="vegOnlyToggle" />
+          <span class="veg-dot"></span> <span data-i18n="vegOnly">Veg Only</span>
+        </label>
+      </div>
+
+      <div id="offersStrip" class="offers-strip hidden"></div>
+      <div id="categoryTabs" class="category-tabs"></div>
+    </header>
+
+    <main class="menu-container">
+      <div id="menuGrid" class="menu-grid"></div>
+    </main>
+
+    <!-- Call Waiter & Ask Bill Floating Buttons -->
+    <div class="quick-service-bar">
+      <button onclick="sendServiceAlert('waiter')" class="service-btn waiter-btn">
+        🔔 <span data-i18n="callWaiter">Call Waiter</span>
+      </button>
+      <button onclick="sendServiceAlert('bill')" class="service-btn bill-btn">
+        🧾 <span data-i18n="askBill">Ask for Bill</span>
+      </button>
+    </div>
+
+    <!-- Zomato/Swiggy Style Floating Cart + Live Offer Unlock Strip -->
+    <div id="floatingCartWrap" class="floating-cart-wrap hidden">
+      <div id="cartNudgeStrip" class="cart-nudge-strip hidden"></div>
+      <div class="floating-cart" onclick="openCartModal()">
+        <div>
+          <strong id="cartCountText">0 Items</strong>
+          <span id="cartTotalText"> • ₹0</span>
+        </div>
+        <span class="view-cart-cta" data-i18n="viewCart">View Cart & Order →</span>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="cafe-footer">
+      <p id="footerTimings" class="footer-timings"></p>
+      <div class="social-links">
+        <a id="instaLink" href="#" target="_blank">📸 Instagram</a>
+        <a id="mapsLink" href="#" target="_blank">📍 Google Maps</a>
+        <a id="callLink" href="#">📞 Call Cafe</a>
+      </div>
+      <p id="secretAdminTrigger" style="cursor:default;user-select:none;">© <span id="footerCafeName">The Roast & Crumb Cafe</span> • Smart Digital QR Menu</p>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 2: PASSWORD-PROTECTED ADMIN PANEL                    -->
+  <!-- ========================================================= -->
+  <div id="ownerBuilderView" class="hidden">
+
+    <!-- Admin Password Login Screen -->
+    <div id="adminLoginScreen" class="login-box-wrap">
+      <div class="login-card">
+        <h2>🔐 Admin Panel Login</h2>
+        <p style="font-size:0.84rem;color:var(--muted);">Enter Admin Password to manage menu, timed offers & cafe settings</p>
+        <input type="password" id="adminPasswordInput" placeholder="Enter Password (Default: admin123)" onkeydown="if(event.key==='Enter') unlockAdminPanel()" />
+        <button onclick="unlockAdminPanel()" class="primary-btn full-width">Login to Admin Panel</button>
+        <p id="adminLoginError" class="error-text"></p>
+        <button onclick="showCustomerView()" class="text-btn">← Back to Customer Menu</button>
+      </div>
+    </div>
+
+    <!-- Admin Dashboard Content -->
+    <div id="adminDashboardContent" class="builder-wrap hidden">
+      <div class="builder-header">
+        <div>
+          <h2>⚙️ Cafe Admin Panel</h2>
+          <p style="font-size:0.82rem;color:var(--muted);">Changes auto-save in your browser (even after refresh) & stay active until their expiry time.</p>
+        </div>
+        <div class="btn-group">
+          <button onclick="showCustomerView()" class="secondary-btn">👁️ Preview Menu</button>
+          <button onclick="exportStandaloneHTML()" class="primary-btn" style="background:#16a34a;">⬇ Download Updated index.html</button>
+          <button onclick="lockAdminPanel()" class="danger-btn">Lock</button>
+        </div>
+      </div>
+
+      <!-- 1. Full Cafe Details, WhatsApp, UPI, Timings & Password -->
+      <div class="card-box">
+        <h3 style="margin-bottom:10px;">1. Cafe Details, WhatsApp, UPI, Timings & Admin Password</h3>
+        <div class="form-grid">
+          <div><label style="font-size:0.78rem;">Cafe Name</label><input type="text" id="cfgCafeName" /></div>
+          <div><label style="font-size:0.78rem;">Owner WhatsApp (with 91, no +)</label><input type="text" id="cfgWhatsapp" /></div>
+          <div><label style="font-size:0.78rem;">Cafe UPI ID (for Scan & Pay)</label><input type="text" id="cfgUpiId" placeholder="yourcafe@upi" /></div>
+          <div><label style="font-size:0.78rem;">Brand Primary Color</label><input type="color" id="cfgBrandColor" /></div>
+          <div><label style="font-size:0.78rem;">Opening Time</label><input type="time" id="cfgOpenTime" /></div>
+          <div><label style="font-size:0.78rem;">Closing Time</label><input type="time" id="cfgCloseTime" /></div>
+          <div><label style="font-size:0.78rem;">Google Review Link</label><input type="url" id="cfgGoogleReview" /></div>
+          <div><label style="font-size:0.78rem;">Instagram Link</label><input type="url" id="cfgInsta" /></div>
+          <div><label style="font-size:0.78rem;">Google Maps Link</label><input type="url" id="cfgMaps" /></div>
+          <div><label style="font-size:0.78rem;">Cafe Phone</label><input type="text" id="cfgPhone" /></div>
+          <div><label style="font-size:0.78rem;">Admin Panel Password</label><input type="text" id="cfgAdminPass" /></div>
+        </div>
+        <button onclick="applyConfigToPreview()" class="secondary-btn">Save Settings</button>
+      </div>
+
+      <!-- 2. Timed Offers, Zomato/Swiggy Style Unlock Coupons & Happy Hour -->
+      <div class="card-box">
+        <h3 style="margin-bottom:10px;">2. Timed Offers, Unlock Coupons & Happy Hour</h3>
+
+        <!-- Happy Hour -->
+        <div style="background:var(--bg);padding:12px;border-radius:10px;margin-bottom:14px;">
+          <h4 style="font-size:0.88rem;margin-bottom:8px;">⏰ Happy Hour Auto-Discount (Time-Bound)</h4>
+          <div class="form-grid">
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
+              <input type="checkbox" id="cfgHhEnabled" style="width:auto;" /> Enable Happy Hour
+            </label>
+            <div><label style="font-size:0.75rem;">Start Time</label><input type="time" id="cfgHhStart" /></div>
+            <div><label style="font-size:0.75rem;">End Time</label><input type="time" id="cfgHhEnd" /></div>
+            <div><label style="font-size:0.75rem;">Discount %</label><input type="number" id="cfgHhPercent" min="1" max="90" /></div>
+            <div><label style="font-size:0.75rem;">Banner Text</label><input type="text" id="cfgHhText" placeholder="e.g. Happy Hour! 15% OFF" /></div>
+          </div>
+          <button onclick="saveHappyHourConfig()" class="secondary-btn">Save Happy Hour</button>
+        </div>
+
+        <!-- Timed Top Offer Banner -->
+        <div style="margin-bottom:14px;">
+          <h4 style="font-size:0.88rem;margin-bottom:6px;">📢 Timed Offer / Event Banner (Stays Active Until Expiry Time)</h4>
+          <div class="form-grid">
+            <div><label style="font-size:0.75rem;">Offer Banner Text*</label><input type="text" id="newOfferBannerInput" placeholder="e.g. Flat 15% OFF on Combos!" /></div>
+            <div><label style="font-size:0.75rem;">Valid Until (Date & Time)*</label><input type="datetime-local" id="newOfferExpiryInput" /></div>
+          </div>
+          <button onclick="addOfferBanner()" class="primary-btn">+ Publish Timed Offer</button>
+          <div id="adminOffersList" class="tag-list"></div>
+        </div>
+
+        <!-- Zomato / Swiggy Style Unlockable Coupon Codes -->
+        <div>
+          <h4 style="font-size:0.88rem;margin-bottom:6px;">🎟️ Zomato/Swiggy Style Unlock Coupons ("Add ₹X more to unlock")</h4>
+          <div class="form-grid">
+            <div><label style="font-size:0.75rem;">Coupon Code*</label><input type="text" id="newCouponCodeInput" placeholder="e.g. SAVE50" /></div>
+            <div><label style="font-size:0.75rem;">Discount Type</label>
+              <select id="newCouponTypeInput">
+                <option value="flat">Flat ₹ OFF (e.g. ₹50 OFF)</option>
+                <option value="percent">Percentage % OFF (e.g. 15% OFF)</option>
+              </select>
+            </div>
+            <div><label style="font-size:0.75rem;">Discount Value (₹ or %)*</label><input type="number" id="newCouponValInput" placeholder="e.g. 50" /></div>
+            <div><label style="font-size:0.75rem;">Min Order to Unlock (₹)*</label><input type="number" id="newCouponMinInput" placeholder="e.g. 250" /></div>
+            <div><label style="font-size:0.75rem;">Valid Until (Date & Time)*</label><input type="datetime-local" id="newCouponExpiryInput" /></div>
+          </div>
+          <button onclick="addCouponCode()" class="primary-btn">+ Add Unlockable Coupon</button>
+          <div id="adminCouponsList" class="tag-list"></div>
+        </div>
+      </div>
+
+      <!-- 3. Menu Editor with Smart-Fit Photo Upload -->
+      <div class="card-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3>3. Menu Items & Product Photo Upload</h3>
+          <button onclick="toggleNewDishForm()" class="primary-btn">+ Add New Dish</button>
+        </div>
+
+        <div id="newDishBox" class="hidden" style="background:var(--bg);padding:14px;border-radius:10px;margin-bottom:14px;border:1px solid var(--border);">
+          <div class="form-grid">
+            <input type="text" id="ndNameEn" placeholder="Dish Name (English)*" />
+            <input type="text" id="ndNameHi" placeholder="डिश का नाम (Hindi)" />
+            <select id="ndCategory"></select>
+            <input type="number" id="ndPrice" placeholder="Base Price (₹)*" />
+            <select id="ndType">
+              <option value="veg">🟢 Pure Veg</option>
+              <option value="nonveg">🔴 Non-Veg</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.85rem;">
+              <input type="checkbox" id="ndBest" style="width:auto;" /> ⭐ Mark as Bestseller
+            </label>
+          </div>
+          <div class="form-grid">
+            <div>
+              <input type="text" id="ndDescEn" placeholder="Short description (English)" />
+            </div>
+            <div>
+              <input type="text" id="ndVariants" placeholder="Variants e.g. Regular:0, Large:40" />
+              <div class="helper-hint">Size/Portion options (Name:ExtraPrice)</div>
+            </div>
+            <div>
+              <input type="text" id="ndAddons" placeholder="Add-ons e.g. Extra Cheese:30" />
+              <div class="helper-hint">Optional toppings/extras (Name:Price)</div>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:8px;">
+            <label style="font-weight:600;color:var(--text);">📷 Upload Product Photo (Auto-Centered & Fitted — No Zoom):</label>
+            <input type="file" id="ndImageFile" accept="image/*" onchange="handleDishPhotoUpload(event)" />
+            <img id="ndImagePreview" class="img-preview hidden" alt="Preview" />
+          </div>
+          <div class="btn-group">
+            <button onclick="addNewDishToConfig()" class="primary-btn">Save Dish to Menu</button>
+            <button onclick="toggleNewDishForm()" class="text-btn">Cancel</button>
+          </div>
+        </div>
+
+        <div id="builderMenuList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALS (CUSTOMIZE, CART + ZOMATO/SWIGGY OFFERS + UPI)     -->
+  <!-- ========================================================= -->
+  <div id="customModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="customItemTitle">Customize Item</h3>
+        <button onclick="closeCustomModal()" class="close-btn">✕</button>
+      </div>
+      <div id="customBody"></div>
+      <button id="confirmCustomBtn" class="primary-btn full-width" style="margin-top:10px;">Add to Cart — ₹0</button>
+    </div>
+  </div>
+
+  <div id="cartModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 data-i18n="yourOrder">Your Order</h3>
+        <button onclick="closeCartModal()" class="close-btn">✕</button>
+      </div>
+      <div>
+        <div class="form-group">
+          <label data-i18n="tableNumber">Table Number</label>
+          <input type="number" id="orderTableInput" min="1" max="50" value="1" />
+        </div>
+        <div class="form-group">
+          <label data-i18n="customerName">Your Name (Optional)</label>
+          <input type="text" id="customerNameInput" placeholder="e.g. Aarav" />
+        </div>
+        <div id="cartItemsList"></div>
+
+        <!-- ZOMATO / SWIGGY STYLE OFFERS & PROGRESS UNLOCK SECTION -->
+        <div id="swiggyOffersContainer" class="swiggy-offer-section hidden">
+          <h4>🎁 Available Offers & Rewards</h4>
+          <div id="offerCardsList"></div>
+        </div>
+
+        <div class="bill-summary">
+          <div class="bill-row"><span>Item Total</span><span id="billSubtotal">₹0</span></div>
+          <div class="bill-row discount-row hidden" id="hhDiscountRow"><span>Happy Hour Discount</span><span id="billHHDiscount">-₹0</span></div>
+          <div class="bill-row discount-row hidden" id="couponDiscountRow"><span>Coupon Savings (<span id="appliedCodeLabel"></span>)</span><span id="billCouponDiscount">-₹0</span></div>
+          <div class="bill-row total-row"><span>Total Payable</span><span id="billFinalTotal">₹0</span></div>
+        </div>
+
+        <!-- Dynamic UPI Scan & Pay QR -->
+        <div id="upiSection" class="upi-box hidden">
+          <h4>💳 Instant UPI Payment (Optional)</h4>
+          <p style="font-size:0.75rem;color:var(--muted);">Scan QR with GPay / PhonePe / Paytm or pay at counter</p>
+          <div id="upiQrContainer" class="upi-qr-wrap"></div>
+          <a id="upiDeepLink" href="#" class="secondary-btn" style="font-size:0.78rem;">Pay via UPI App →</a>
+        </div>
+      </div>
+      <button onclick="placeOrderOnWhatsApp()" class="whatsapp-btn full-width" style="margin-top:12px;">
+        💬 <span data-i18n="orderWhatsApp">Send Order on WhatsApp</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="reviewModal" class="modal hidden">
+    <div class="modal-card center-text">
+      <div class="success-icon">🎉</div>
+      <h3 data-i18n="orderSentTitle">Order Ready on WhatsApp!</h3>
+      <p style="font-size:0.86rem;color:var(--muted);margin:8px 0;" data-i18n="orderSentDesc">
+        Please press Send in WhatsApp to confirm your table order. Loved our service? Rate us on Google!
+      </p>
+      <a id="googleReviewCta" href="#" target="_blank" class="review-btn full-width">⭐ Rate Us on Google</a>
+      <button onclick="closeReviewModal()" class="text-btn">Done</button>
+    </div>
+  </div>
+
+  <script id="cafeConfigScript">
+    // =========================================================================
+    // DEFAULT CAFE CONFIGURATION (Persisted in localStorage across refresh)
+    // =========================================================================
+    var DEFAULT_CAFE_DATA = {
+      settings: {
+        cafeName: "The Roast & Crumb Cafe",
+        whatsapp: "919876543210",
+        upiId: "roastandcrumb@upi",
+        brandColor: "#d97706",
+        openTime: "08:00",
+        closeTime: "23:59",
+        adminPassword: "admin123",
+        googleReview: "https://g.page/r/example/review",
+        instagram: "https://instagram.com",
+        maps: "https://maps.google.com",
+        phone: "+91 98765 43210"
+      },
+      categories: [
+        { id: "cat_coffee", en: "Artisan Coffee & Tea", hi: "आर्टिज़न कॉफ़ी और चाय" },
+        { id: "cat_snacks", en: "Burgers & Bites", hi: "बर्गर और स्नैक्स" },
+        { id: "cat_mains", en: "Pasta & Woodfire Pizza", hi: "पास्ता और पिज़्ज़ा" },
+        { id: "cat_desserts", en: "Desserts & Shakes", hi: "डेज़र्ट और शेक्स" }
+      ],
+      menu: [
+        {
+          id: "item_1",
+          categoryId: "cat_coffee",
+          nameEn: "Signature Hazelnut Cold Coffee",
+          nameHi: "सिग्नेचर हेज़लनट कोल्ड कॉफ़ी",
+          descEn: "Velvety arabica espresso blended with roasted hazelnut & chilled milk.",
+          descHi: "रोस्टेड हेज़लनट और अरेबिका एस्प्रेसो का क्रीमी ब्लेंड।",
+          price: 160,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500&q=80",
+          variants: [{ name: "Regular", price: 0 }, { name: "Large", price: 40 }],
+          addons: [{ name: "Extra Espresso Shot", price: 30 }, { name: "Vanilla Ice Cream", price: 35 }]
+        },
+        {
+          id: "item_2",
+          categoryId: "cat_snacks",
+          nameEn: "Peri-Peri Cheese Burst Burger",
+          nameHi: "पेरी-पेरी चीज़ बर्स्ट बर्गर",
+          descEn: "Crispy herb patty loaded with molten cheddar & smoky peri-peri mayo.",
+          descHi: "क्रिस्पी पैटी और मेल्टेड चीज़ के साथ स्पाइसी पेरी-पेरी बर्गर।",
+          price: 190,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&q=80",
+          variants: [{ name: "Single Patty", price: 0 }, { name: "Double Patty", price: 60 }],
+          addons: [{ name: "Extra Cheese Slice", price: 25 }, { name: "Peri-Peri Fries", price: 60 }]
+        },
+        {
+          id: "item_3",
+          categoryId: "cat_snacks",
+          nameEn: "Char-Grilled Chicken Tikka Panini",
+          nameHi: "ग्रिल्ड चिकन टिक्का पैनिनी",
+          descEn: "Tandoori chicken tikka chunks with mint aioli in toasted sourdough.",
+          descHi: "तंदूरी चिकन टिक्का और मिंट मेयो सैंडविच।",
+          price: 220,
+          type: "nonveg",
+          bestseller: false,
+          available: true,
+          image: "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80",
+          variants: [{ name: "Regular", price: 0 }],
+          addons: [{ name: "Extra Cheese", price: 30 }]
+        },
+        {
+          id: "item_4",
+          categoryId: "cat_desserts",
+          nameEn: "Sizzling Walnut Fudge Brownie",
+          nameHi: "सिज़लिंग वॉलनट फज ब्राउनी",
+          descEn: "Warm dark chocolate brownie drizzled with Belgian hot fudge.",
+          descHi: "गरमागरम चॉकलेट ब्राउनी और हॉट फज सॉस।",
+          price: 180,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1564355808532-22fda35bed7e?w=500&q=80",
+          variants: [{ name: "Standard", price: 0 }],
+          addons: [{ name: "Vanilla Scoop", price: 35 }]
+        },
+        {
+          id: "item_5",
+          categoryId: "cat_coffee",
+          nameEn: "Classic Garlic Bread",
+          nameHi: "क्लासिक गार्लिक ब्रेड",
+          descEn: "Toasted herb & butter garlic breadsticks.",
+          descHi: "हर्ब और बटर गार्लिक ब्रेडस्टिक्स।",
+          price: 60,
+          type: "veg",
+          bestseller: false,
+          available: true,
+          image: "https://images.unsplash.com/photo-1573140401552-3fab0b24306f?w=500&q=80",
+          variants: [{ name: "4 Pcs", price: 0 }],
+          addons: [{ name: "Cheese Dip", price: 20 }]
+        },
+        {
+          id: "item_6",
+          categoryId: "cat_coffee",
+          nameEn: "Caramel Macchiato Iced Latte",
+          nameHi: "कैरेमल मैकियाटो आइस्ड लाटे",
+          descEn: "Chilled espresso layered with velvety milk and rich golden caramel drizzle.",
+          descHi: "क्रीमी दूध और रिच कैरेमल सॉस के साथ चिल्ड एस्प्रेसो लाटे।",
+          price: 175,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=500&q=80",
+          variants: [{ name: "Regular", price: 0 }, { name: "Large", price: 45 }],
+          addons: [{ name: "Extra Caramel Drizzle", price: 25 }, { name: "Oat Milk", price: 40 }]
+        },
+        {
+          id: "item_7",
+          categoryId: "cat_coffee",
+          nameEn: "Classic Hot Cappuccino",
+          nameHi: "क्लासिक हॉट कैपुचिनो",
+          descEn: "Rich dark-roast espresso topped with thick silky micro-foam.",
+          descHi: "गाढ़े मिल्क फोम के साथ रिच डार्क-रोस्ट एस्प्रेसो कैपुचिनो।",
+          price: 130,
+          type: "veg",
+          bestseller: false,
+          available: true,
+          image: "https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=500&q=80",
+          variants: [{ name: "Regular", price: 0 }, { name: "Large", price: 30 }],
+          addons: [{ name: "Cinnamon Dust", price: 10 }, { name: "Choco Powder", price: 15 }]
+        },
+        {
+          id: "item_8",
+          categoryId: "cat_coffee",
+          nameEn: "Peach & Mint Iced Tea",
+          nameHi: "पीच और मिंट आइस्ड टी",
+          descEn: "Refreshing brewed black tea infused with juicy peach & garden mint.",
+          descHi: "ताज़े पुदीने और पीच फ्लेवर वाली रिफ्रेशिंग आइस्ड टी।",
+          price: 120,
+          type: "veg",
+          bestseller: false,
+          available: true,
+          image: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80",
+          variants: [{ name: "Regular", price: 0 }, { name: "Pitcher", price: 90 }],
+          addons: [{ name: "Extra Lemon & Mint", price: 15 }]
+        },
+        {
+          id: "item_9",
+          categoryId: "cat_snacks",
+          nameEn: "Loaded Peri-Peri Cheese Fries",
+          nameHi: "लोडेड पेरी-पेरी चीज़ फ्राइज़",
+          descEn: "Crispy golden fries tossed in peri-peri spice & smothered in liquid cheddar.",
+          descHi: "पेरी-पेरी मसाले और मेल्टेड चीज़ से लोडेड क्रिस्पी फ्रेंच फ्राइज़।",
+          price: 140,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80",
+          variants: [{ name: "Regular", price: 0 }, { name: "Bucket", price: 70 }],
+          addons: [{ name: "Jalapenos", price: 20 }, { name: "Chipotle Dip", price: 25 }]
+        },
+        {
+          id: "item_10",
+          categoryId: "cat_snacks",
+          nameEn: "Paneer Makhani Grilled Club Sandwich",
+          nameHi: "पनीर मखनी ग्रिल्ड क्लब सैंडविच",
+          descEn: "Triple-layered toasted sandwich stuffed with creamy paneer makhani & veggies.",
+          descHi: "क्रीमी पनीर मखनी और क्रंची सब्ज़ियों से भरा ट्रिपल-लेयर ग्रिल्ड सैंडविच।",
+          price: 185,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1528736235302-52922df5c122?w=500&q=80",
+          variants: [{ name: "Regular", price: 0 }],
+          addons: [{ name: "Extra Cheese", price: 30 }, { name: "Side Fries", price: 50 }]
+        },
+        {
+          id: "item_11",
+          categoryId: "cat_snacks",
+          nameEn: "Crispy Korean BBQ Chicken Wings",
+          nameHi: "क्रिस्पी कोरियन BBQ चिकन विंग्स",
+          descEn: "Juicy fried chicken wings glazed in sweet & spicy Korean gochujang sauce.",
+          descHi: "तीखी-मीठी कोरियन सॉस में लिपटे क्रिस्पी चिकन विंग्स।",
+          price: 240,
+          type: "nonveg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1527477396000-e27163b481c2?w=500&q=80",
+          variants: [{ name: "6 Pcs", price: 0 }, { name: "10 Pcs", price: 110 }],
+          addons: [{ name: "Ranch Dip", price: 30 }]
+        },
+        {
+          id: "item_12",
+          categoryId: "cat_mains",
+          nameEn: "Creamy Alfredo White Sauce Pasta",
+          nameHi: "क्रीमी अल्फ्रेडो व्हाइट सॉस पास्ता",
+          descEn: "Penne tossed in rich parmesan cream sauce with broccoli, corn & herbs.",
+          descHi: "पार्मेज़ान चीज़ क्रीम सॉस, ब्रोकली और स्वीट कॉर्न वाला पेने पास्ता।",
+          price: 210,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1645112411341-6c4fd023714a?w=500&q=80",
+          variants: [{ name: "Penne", price: 0 }, { name: "Spaghetti", price: 15 }],
+          addons: [{ name: "Grilled Chicken", price: 60 }, { name: "Garlic Bread (2 Pcs)", price: 40 }]
+        },
+        {
+          id: "item_13",
+          categoryId: "cat_mains",
+          nameEn: "Spicy Arrabbiata Red Sauce Pasta",
+          nameHi: "स्पाइसी अरेबियाटा रेड सॉस पास्ता",
+          descEn: "Tangy roasted tomato & garlic basil sauce with black olives and chili flakes.",
+          descHi: "रोस्टेड टमाटर, बेसिल और ब्लैक ऑलिव्स वाला स्पाइसी रेड सॉस पास्ता।",
+          price: 195,
+          type: "veg",
+          bestseller: false,
+          available: true,
+          image: "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=500&q=80",
+          variants: [{ name: "Penne", price: 0 }, { name: "Spaghetti", price: 15 }],
+          addons: [{ name: "Extra Parmesan", price: 35 }]
+        },
+        {
+          id: "item_14",
+          categoryId: "cat_mains",
+          nameEn: "Classic Margherita Woodfire Pizza",
+          nameHi: "क्लासिक मार्गेरिटा वुडफायर पिज़्ज़ा",
+          descEn: "Hand-stretched thin crust topped with San Marzano sauce, mozzarella & fresh basil.",
+          descHi: "मोज़रेला चीज़ और फ्रेश बेसिल वाला थिन-क्रस्ट मार्गेरिटा पिज़्ज़ा।",
+          price: 250,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=500&q=80",
+          variants: [{ name: "8 Inch Regular", price: 0 }, { name: "11 Inch Large", price: 110 }],
+          addons: [{ name: "Cheese Burst Crust", price: 65 }, { name: "Extra Olives & Jalapenos", price: 35 }]
+        },
+        {
+          id: "item_15",
+          categoryId: "cat_mains",
+          nameEn: "Smoky BBQ Chicken Feast Pizza",
+          nameHi: "स्मोकी BBQ चिकन फीस्ट पिज़्ज़ा",
+          descEn: "Loaded with barbecue chicken chunks, caramelized onions, peppers & mozzarella.",
+          descHi: "बारबेक्यू चिकन, प्याज, शिमला मिर्च और मोज़रेला चीज़ से लोडेड पिज़्ज़ा।",
+          price: 310,
+          type: "nonveg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&q=80",
+          variants: [{ name: "8 Inch Regular", price: 0 }, { name: "11 Inch Large", price: 130 }],
+          addons: [{ name: "Cheese Burst Crust", price: 65 }]
+        },
+        {
+          id: "item_16",
+          categoryId: "cat_desserts",
+          nameEn: "Belgian Dark Chocolate Shake",
+          nameHi: "बेल्जियन डार्क चॉकलेट शेक",
+          descEn: "Thick indulgent milkshake blended with 70% Belgian cocoa & choco chips.",
+          descHi: "बेल्जियन कोको और चोको चिप्स से बना गाढ़ा चॉकलेट मिल्कशेक।",
+          price: 170,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=500&q=80",
+          variants: [{ name: "Regular Glass", price: 0 }, { name: "Monster Jar", price: 55 }],
+          addons: [{ name: "Brownie Crumble", price: 40 }, { name: "Whipped Cream", price: 25 }]
+        },
+        {
+          id: "item_17",
+          categoryId: "cat_desserts",
+          nameEn: "Lotus Biscoff Cheesecake Jar",
+          nameHi: "लोटस बिस्कॉफ चीज़केक जार",
+          descEn: "No-bake creamy mascarpone cheesecake layered with caramelized Biscoff spread.",
+          descHi: "क्रीमी चीज़केक और कैरेमलाइज्ड लोटस बिस्कॉफ स्प्रेड का डेज़र्ट जार।",
+          price: 215,
+          type: "veg",
+          bestseller: true,
+          available: true,
+          image: "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=500&q=80",
+          variants: [{ name: "Single Jar", price: 0 }],
+          addons: [{ name: "Extra Biscoff Biscuit", price: 25 }]
+        },
+        {
+          id: "item_18",
+          categoryId: "cat_desserts",
+          nameEn: "Nutella Berry Waffle Sundae",
+          nameHi: "नुटेला बेरी वैफल संडे",
+          descEn: "Crispy Belgian waffle topped with warm Nutella, strawberry compote & vanilla scoop.",
+          descHi: "गरमागरम नुटेला, स्ट्रॉबेरी और वनीला आइसक्रीम के साथ क्रिस्पी बेल्जियन वैफल।",
+          price: 195,
+          type: "veg",
+          bestseller: false,
+          available: true,
+          image: "https://images.unsplash.com/photo-1562376552-0d160a2f238d?w=500&q=80",
+          variants: [{ name: "Half Waffle", price: 0 }, { name: "Full Waffle", price: 75 }],
+          addons: [{ name: "Extra Nutella", price: 35 }]
+        }
+      ],
+      happyHour: {
+        enabled: false,
+        start: "16:00",
+        end: "19:00",
+        percent: 15,
+        bannerText: ""
+      },
+      coupons: [],
+      offers: []
+    };
+  </script>
+
+  <script>
+    var STORAGE_KEY = "cafe_qr_persistent_data_v18";
+    var CAFE_DATA = loadCafeData();
+
+    function loadCafeData() {
+      try {
+        var saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_CAFE_DATA));
+    }
+
+    function persistCafeData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(CAFE_DATA));
+      } catch (e) {}
+    }
+
+    var I18N = {
+      en: {
+        vegOnly: "Veg Only",
+        callWaiter: "Call Waiter",
+        askBill: "Ask for Bill",
+        viewCart: "View Cart & Order →",
+        yourOrder: "Your Order",
+        tableNumber: "Table Number",
+        customerName: "Your Name (Optional)",
+        orderWhatsApp: "Send Order on WhatsApp",
+        orderSentTitle: "Order Ready on WhatsApp!",
+        orderSentDesc: "Please press Send in WhatsApp to confirm your table order. Loved our service? Rate us on Google!",
+        all: "All",
+        add: "+ Add",
+        soldOut: "Sold Out",
+        bestseller: "⭐ Bestseller"
+      },
+      hi: {
+        vegOnly: "केवल वेज",
+        callWaiter: "वेटर बुलाएं",
+        askBill: "बिल मंगवाएं",
+        viewCart: "कार्ट देखें और ऑर्डर करें →",
+        yourOrder: "आपका ऑर्डर",
+        tableNumber: "टेबल नंबर",
+        customerName: "आपका नाम (वैकल्पिक)",
+        orderWhatsApp: "WhatsApp पर ऑर्डर भेजें",
+        orderSentTitle: "WhatsApp पर ऑर्डर तैयार है!",
+        orderSentDesc: "कृपया WhatsApp में Send दबाकर अपना ऑर्डर कन्फर्म करें। हमारी सेवा पसंद आई? Google पर रेटिंग दें!",
+        all: "सभी",
+        add: "+ जोड़ें",
+        soldOut: "स्टॉक खत्म",
+        bestseller: "⭐ बेस्टसेलर"
+      }
+    };
+
+    var currentLang = "en";
+    var selectedCategory = "all";
+    var cart = [];
+    var appliedCouponCode = null;
+    var currentCustomItem = null;
+    var uploadedDishBase64 = "";
+
+    function showToast(msg) {
+      var box = document.getElementById("toastBox");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      setTimeout(function() { box.classList.add("hidden"); }, 2500);
+    }
+
+    function applyBrandAndTheme() {
+      document.documentElement.style.setProperty("--brand", CAFE_DATA.settings.brandColor || "#d97706");
+      var savedTheme = "light";
+      try { savedTheme = localStorage.getItem("cafe_theme") || "light"; } catch (e) {}
+      document.documentElement.setAttribute("data-theme", savedTheme);
+      document.getElementById("themeToggle").textContent = savedTheme === "light" ? "🌙" : "☀️";
+    }
+
+    function getActiveOffers() {
+      var now = Date.now();
+      return (CAFE_DATA.offers || []).filter(function(o) {
+        if (!o.expiresAt) return true;
+        return new Date(o.expiresAt).getTime() > now;
+      });
+    }
+
+    function getActiveCoupons() {
+      var now = Date.now();
+      return (CAFE_DATA.coupons || []).filter(function(c) {
+        if (!c.expiresAt) return true;
+        return new Date(c.expiresAt).getTime() > now;
+      });
+    }
+
+    function formatRemainingTime(expiryStr) {
+      if (!expiryStr) return "";
+      var diff = new Date(expiryStr).getTime() - Date.now();
+      if (diff <= 0) return "Expired";
+      var mins = Math.floor(diff / 60000);
+      var hrs = Math.floor(mins / 60);
+      var remMins = mins % 60;
+      if (hrs >= 24) return Math.floor(hrs / 24) + "d left";
+      if (hrs > 0) return hrs + "h " + remMins + "m left";
+      return remMins + "m left";
+    }
+
+    function detectTableNumber() {
+      var params = new URLSearchParams(window.location.search);
+      var t = params.get("table") || params.get("t");
+      if (!t && window.location.hash) {
+        var hashClean = window.location.hash.replace(/^#\/?/, "");
+        if (hashClean.indexOf("table=") !== -1) {
+          var hParams = new URLSearchParams(hashClean.indexOf("?") !== -1 ? hashClean.split("?")[1] : hashClean);
+          t = hParams.get("table") || hParams.get("t");
+        } else if (/^\d+$/.test(hashClean)) {
+          t = hashClean;
+        }
+      }
+      return (t && String(t).trim()) ? String(t).trim() : "1";
+    }
+
+    function syncTableDisplay() {
+      var tableNo = detectTableNumber();
+      document.getElementById("tableBadge").textContent = "Table #" + tableNo;
+      document.getElementById("orderTableInput").value = tableNo;
+    }
+
+    function initApp() {
+      applyBrandAndTheme();
+      syncTableDisplay();
+      window.addEventListener("hashchange", syncTableDisplay);
+
+      renderCustomerUI();
+
+      setInterval(function() {
+        renderCustomerUI();
+        updateCartBar();
+      }, 30000);
+
+      document.getElementById("searchInput").addEventListener("input", renderMenuGrid);
+      document.getElementById("vegOnlyToggle").addEventListener("change", renderMenuGrid);
+      document.getElementById("langToggle").addEventListener("click", function() {
+        currentLang = currentLang === "en" ? "hi" : "en";
+        document.getElementById("langToggle").textContent = currentLang === "en" ? "हिंदी" : "English";
+        applyTranslations();
+        renderCustomerUI();
+      });
+      document.getElementById("themeToggle").addEventListener("click", function() {
+        var cur = document.documentElement.getAttribute("data-theme");
+        var next = cur === "light" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", next);
+        try { localStorage.setItem("cafe_theme", next); } catch (e) {}
+        document.getElementById("themeToggle").textContent = next === "light" ? "🌙" : "☀️";
+      });
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll("[data-i18n]").forEach(function(el) {
+        var key = el.getAttribute("data-i18n");
+        if (I18N[currentLang][key]) el.textContent = I18N[currentLang][key];
+      });
+    }
+
+    function isCafeOpen(settings) {
+      var now = new Date();
+      var curMins = now.getHours() * 60 + now.getMinutes();
+      var openParts = settings.openTime.split(":").map(Number);
+      var closeParts = settings.closeTime.split(":").map(Number);
+      var openMins = openParts[0] * 60 + openParts[1];
+      var closeMins = closeParts[0] * 60 + closeParts[1];
+      if (closeMins < openMins) return curMins >= openMins || curMins <= closeMins;
+      return curMins >= openMins && curMins <= closeMins;
+    }
+
+    function isHappyHourActive(hh) {
+      if (!hh || !hh.enabled) return false;
+      var now = new Date();
+      var curMins = now.getHours() * 60 + now.getMinutes();
+      var sParts = hh.start.split(":").map(Number);
+      var eParts = hh.end.split(":").map(Number);
+      return curMins >= (sParts[0] * 60 + sParts[1]) && curMins <= (eParts[0] * 60 + eParts[1]);
+    }
+
+    function renderCustomerUI() {
+      var s = CAFE_DATA.settings;
+      document.getElementById("cafeNameDisplay").textContent = s.cafeName;
+      document.getElementById("footerCafeName").textContent = s.cafeName;
+      document.getElementById("footerTimings").textContent = "Open Daily: " + s.openTime + " – " + s.closeTime;
+      document.getElementById("instaLink").href = s.instagram;
+      document.getElementById("mapsLink").href = s.maps;
+      document.getElementById("callLink").href = "tel:" + s.phone;
+      document.getElementById("googleReviewCta").href = s.googleReview;
+
+      var open = isCafeOpen(s);
+      var closedBanner = document.getElementById("closedBanner");
+      if (!open) {
+        closedBanner.textContent = "🔴 Ordering Closed • Cafe Timings: " + s.openTime + " to " + s.closeTime;
+        closedBanner.classList.remove("hidden");
+      } else {
+        closedBanner.classList.add("hidden");
+      }
+
+      var hhBanner = document.getElementById("happyHourBanner");
+      if (isHappyHourActive(CAFE_DATA.happyHour) && CAFE_DATA.happyHour.bannerText) {
+        hhBanner.textContent = CAFE_DATA.happyHour.bannerText + " (Ends at " + CAFE_DATA.happyHour.end + ")";
+        hhBanner.classList.remove("hidden");
+      } else {
+        hhBanner.classList.add("hidden");
+      }
+
+      var activeOffers = getActiveOffers();
+      var activeCoupons = getActiveCoupons();
+      var stripItems = [];
+
+      activeOffers.forEach(function(o) {
+        var timer = o.expiresAt ? '<span class="offer-timer">⏳ ' + formatRemainingTime(o.expiresAt) + '</span>' : '';
+        stripItems.push('<div class="offer-pill">' + o.title + ' ' + timer + '</div>');
+      });
+
+      activeCoupons.forEach(function(c) {
+        var discLabel = c.type === "flat" ? ("₹" + c.value + " OFF") : (c.value + "% OFF");
+        var timer = c.expiresAt ? '<span class="offer-timer">⏳ ' + formatRemainingTime(c.expiresAt) + '</span>' : '';
+        stripItems.push('<div class="offer-pill">🎟️ ' + discLabel + ' above ₹' + c.minOrder + ' (Code: ' + c.code + ') ' + timer + '</div>');
+      });
+
+      var offersStrip = document.getElementById("offersStrip");
+      if (stripItems.length > 0) {
+        offersStrip.classList.remove("hidden");
+        offersStrip.innerHTML = stripItems.join("");
+      } else {
+        offersStrip.classList.add("hidden");
+        offersStrip.innerHTML = "";
+      }
+
+      var catTabs = document.getElementById("categoryTabs");
+      var catHTML = '<button class="cat-btn ' + (selectedCategory === "all" ? "active" : "") + '" onclick="selectCategory(\'all\')">' + I18N[currentLang].all + '</button>';
+      CAFE_DATA.categories.forEach(function(c) {
+        var label = currentLang === "hi" ? c.hi : c.en;
+        catHTML += '<button class="cat-btn ' + (selectedCategory === c.id ? "active" : "") + '" onclick="selectCategory(\'' + c.id + '\')">' + label + '</button>';
+      });
+      catTabs.innerHTML = catHTML;
+
+      renderMenuGrid();
+    }
+
+    function selectCategory(catId) {
+      selectedCategory = catId;
+      renderCustomerUI();
+    }
+
+    function renderMenuGrid() {
+      var open = isCafeOpen(CAFE_DATA.settings);
+      var query = document.getElementById("searchInput").value.toLowerCase();
+      var vegOnly = document.getElementById("vegOnlyToggle").checked;
+
+      var filtered = CAFE_DATA.menu.filter(function(item) {
+        if (selectedCategory !== "all" && item.categoryId !== selectedCategory) return false;
+        if (vegOnly && item.type !== "veg") return false;
+        if (query && item.nameEn.toLowerCase().indexOf(query) === -1 && item.nameHi.indexOf(query) === -1) return false;
+        return true;
+      });
+
+      document.getElementById("menuGrid").innerHTML = filtered.map(function(item) {
+        var name = currentLang === "hi" ? item.nameHi : item.nameEn;
+        var desc = currentLang === "hi" ? item.descHi : item.descEn;
+        var disabled = !item.available || !open;
+        var hasCustom = (item.variants && item.variants.length > 1) || (item.addons && item.addons.length > 0);
+        var btnText = !item.available ? I18N[currentLang].soldOut : (!open ? "Closed" : I18N[currentLang].add);
+
+        return (
+          '<div class="dish-card ' + (!item.available ? "sold-out" : "") + '">' +
+            '<div>' +
+              '<div class="dish-img-wrap">' +
+                '<img src="' + item.image + '" class="dish-img" alt="' + name + '" />' +
+              '</div>' +
+              '<div class="dish-body">' +
+                '<div class="dish-meta">' +
+                  '<span class="type-badge">' + (item.type === "veg" ? "🟢 VEG" : "🔴 NON-VEG") + '</span>' +
+                  '<div>' +
+                    (item.bestseller ? '<span class="bestseller-tag">' + I18N[currentLang].bestseller + '</span> ' : '') +
+                    (!item.available ? '<span class="soldout-tag">' + I18N[currentLang].soldOut + '</span>' : '') +
+                  '</div>' +
+                '</div>' +
+                '<h3 class="dish-title">' + name + '</h3>' +
+                '<p class="dish-desc">' + desc + '</p>' +
+                (hasCustom ? '<div class="dish-tags">✨ Customizable (Sizes & Add-ons)</div>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="dish-footer">' +
+              '<span class="dish-price">₹' + item.price + '</span>' +
+              '<button class="add-btn" ' + (disabled ? "disabled" : "") + ' onclick="handleAddClick(\'' + item.id + '\')">' +
+                btnText +
+              '</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("");
+    }
+
+    function handleAddClick(itemId) {
+      var item = CAFE_DATA.menu.find(function(m) { return m.id === itemId; });
+      if (!item) return;
+      var hasOptions = (item.variants && item.variants.length > 1) || (item.addons && item.addons.length > 0);
+      if (!hasOptions) {
+        addToCart(item, (item.variants && item.variants[0]) ? item.variants[0] : { name: "Regular", price: 0 }, []);
+        showToast("Added " + item.nameEn);
+        return;
+      }
+
+      currentCustomItem = item;
+      document.getElementById("customItemTitle").textContent = currentLang === "hi" ? item.nameHi : item.nameEn;
+
+      var html = "";
+      if (item.variants && item.variants.length > 0) {
+        html += '<div class="option-group"><h4>Choose Size / Variant</h4>';
+        item.variants.forEach(function(v, idx) {
+          html += '<label class="option-row">' +
+            '<span><input type="radio" name="variantOpt" value="' + idx + '" ' + (idx === 0 ? "checked" : "") + ' onchange="updateCustomPrice()" style="width:auto;margin-right:6px;" />' + v.name + '</span>' +
+            '<span>+₹' + v.price + '</span>' +
+          '</label>';
+        });
+        html += '</div>';
+      }
+      if (item.addons && item.addons.length > 0) {
+        html += '<div class="option-group"><h4>Extra Add-ons</h4>';
+        item.addons.forEach(function(a, idx) {
+          html += '<label class="option-row">' +
+            '<span><input type="checkbox" name="addonOpt" value="' + idx + '" onchange="updateCustomPrice()" style="width:auto;margin-right:6px;" />' + a.name + '</span>' +
+            '<span>+₹' + a.price + '</span>' +
+          '</label>';
+        });
+        html += '</div>';
+      }
+
+      document.getElementById("customBody").innerHTML = html;
+      updateCustomPrice();
+      document.getElementById("customModal").classList.remove("hidden");
+    }
+
+    function updateCustomPrice() {
+      if (!currentCustomItem) return;
+      var total = currentCustomItem.price;
+      var checkedVar = document.querySelector('input[name="variantOpt"]:checked');
+      var vIdx = checkedVar ? checkedVar.value : undefined;
+      if (vIdx !== undefined) total += currentCustomItem.variants[vIdx].price;
+
+      document.querySelectorAll('input[name="addonOpt"]:checked').forEach(function(cb) {
+        total += currentCustomItem.addons[cb.value].price;
+      });
+
+      var btn = document.getElementById("confirmCustomBtn");
+      btn.textContent = "Add to Cart — ₹" + total;
+      btn.onclick = function() {
+        var chosenVariant = vIdx !== undefined ? currentCustomItem.variants[vIdx] : { name: "Regular", price: 0 };
+        var chosenAddons = Array.from(document.querySelectorAll('input[name="addonOpt"]:checked')).map(function(cb) {
+          return currentCustomItem.addons[cb.value];
+        });
+        addToCart(currentCustomItem, chosenVariant, chosenAddons);
+        showToast("Added " + currentCustomItem.nameEn);
+        closeCustomModal();
+      };
+    }
+
+    function closeCustomModal() {
+      document.getElementById("customModal").classList.add("hidden");
+    }
+
+    function addToCart(item, variant, addons) {
+      var addonTotal = addons.reduce(function(s, a) { return s + a.price; }, 0);
+      var unitPrice = item.price + (variant ? variant.price : 0) + addonTotal;
+      var addonNames = addons.map(function(a) { return a.name; });
+      var key = item.id + "_" + (variant ? variant.name : "Regular") + "_" + addonNames.join(",");
+      var existing = cart.find(function(c) { return c.key === key; });
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({
+          key: key,
+          id: item.id,
+          name: item.nameEn,
+          variant: variant ? variant.name : "Regular",
+          addons: addonNames,
+          unitPrice: unitPrice,
+          qty: 1
+        });
+      }
+      updateCartBar();
+    }
+
+    function updateCartBar() {
+      var wrap = document.getElementById("floatingCartWrap");
+      var nudge = document.getElementById("cartNudgeStrip");
+      var count = cart.reduce(function(s, c) { return s + c.qty; }, 0);
+      var subtotal = cart.reduce(function(s, c) { return s + c.unitPrice * c.qty; }, 0);
+
+      if (count === 0) {
+        wrap.classList.add("hidden");
+        return;
+      }
+
+      wrap.classList.remove("hidden");
+      document.getElementById("cartCountText").textContent = count + " Item" + (count > 1 ? "s" : "");
+      document.getElementById("cartTotalText").textContent = " • ₹" + subtotal;
+
+      var activeCoupons = getActiveCoupons().sort(function(a, b) { return a.minOrder - b.minOrder; });
+      if (activeCoupons.length === 0) {
+        nudge.classList.add("hidden");
+        return;
+      }
+
+      nudge.classList.remove("hidden");
+      var nextLocked = activeCoupons.find(function(c) { return subtotal < c.minOrder; });
+      if (nextLocked) {
+        var needed = nextLocked.minOrder - subtotal;
+        var discText = nextLocked.type === "flat" ? ("₹" + nextLocked.value + " OFF") : (nextLocked.value + "% OFF");
+        nudge.classList.remove("unlocked");
+        nudge.textContent = "🔓 Add ₹" + needed + " more to unlock " + discText + " (" + nextLocked.code + ")";
+      } else {
+        var best = activeCoupons[activeCoupons.length - 1];
+        var bestDisc = best.type === "flat" ? ("₹" + best.value + " OFF") : (best.value + "% OFF");
+        nudge.classList.add("unlocked");
+        nudge.textContent = "🎉 Offer Unlocked! Tap to apply " + best.code + " (" + bestDisc + ")";
+      }
+    }
+
+    function openCartModal() {
+      renderCartModal();
+      document.getElementById("cartModal").classList.remove("hidden");
+    }
+
+    function closeCartModal() {
+      document.getElementById("cartModal").classList.add("hidden");
+    }
+
+    function selectOfferCoupon(code) {
+      appliedCouponCode = code;
+      renderCartModal();
+      showToast("🎉 Coupon " + code + " Applied!");
+    }
+
+    function removeAppliedCoupon() {
+      appliedCouponCode = null;
+      renderCartModal();
+    }
+
+    function quickAddUpsellItem(itemId) {
+      var item = CAFE_DATA.menu.find(function(m) { return m.id === itemId && m.available; });
+      if (!item) return;
+      addToCart(item, (item.variants && item.variants[0]) ? item.variants[0] : { name: "Regular", price: 0 }, []);
+      renderCartModal();
+      showToast("+ Added " + item.nameEn);
+    }
+
+    function calculateBill() {
+      var subtotal = cart.reduce(function(s, c) { return s + c.unitPrice * c.qty; }, 0);
+      var hhDiscount = 0;
+      if (isHappyHourActive(CAFE_DATA.happyHour)) {
+        hhDiscount = Math.round((subtotal * CAFE_DATA.happyHour.percent) / 100);
+      }
+
+      var activeCoupons = getActiveCoupons();
+      var eligible = activeCoupons.filter(function(c) { return subtotal >= c.minOrder; });
+      if (appliedCouponCode) {
+        var stillValid = eligible.find(function(c) { return c.code === appliedCouponCode; });
+        if (!stillValid) appliedCouponCode = null;
+      }
+      if (!appliedCouponCode && eligible.length > 0) {
+        eligible.sort(function(a, b) { return b.minOrder - a.minOrder; });
+        appliedCouponCode = eligible[0].code;
+      }
+
+      var couponDiscount = 0;
+      var appliedObj = activeCoupons.find(function(c) { return c.code === appliedCouponCode; });
+      if (appliedObj && subtotal >= appliedObj.minOrder) {
+        var afterHH = Math.max(0, subtotal - hhDiscount);
+        if (appliedObj.type === "flat") {
+          couponDiscount = Math.min(afterHH, appliedObj.value);
+        } else {
+          couponDiscount = Math.round((afterHH * appliedObj.value) / 100);
+        }
+      }
+
+      var finalTotal = Math.max(0, subtotal - hhDiscount - couponDiscount);
+      return { subtotal: subtotal, hhDiscount: hhDiscount, couponDiscount: couponDiscount, finalTotal: finalTotal, appliedObj: appliedObj };
+    }
+
+    function renderCartModal() {
+      document.getElementById("cartItemsList").innerHTML = cart.map(function(c, idx) {
+        return (
+          '<div class="cart-item-row">' +
+            '<div>' +
+              '<strong>' + c.name + '</strong> (' + c.variant + ')' +
+              (c.addons.length ? '<div style="font-size:0.75rem;color:var(--muted)">+ ' + c.addons.join(", ") + '</div>' : '') +
+              '<div>₹' + (c.unitPrice * c.qty) + '</div>' +
+            '</div>' +
+            '<div class="qty-controls">' +
+              '<button class="qty-btn" onclick="changeQty(' + idx + ', -1)">-</button>' +
+              '<span>' + c.qty + '</span>' +
+              '<button class="qty-btn" onclick="changeQty(' + idx + ', 1)">+</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("");
+
+      var bill = calculateBill();
+
+      var activeCoupons = getActiveCoupons();
+      var offerSection = document.getElementById("swiggyOffersContainer");
+      var offerList = document.getElementById("offerCardsList");
+
+      if (activeCoupons.length > 0) {
+        offerSection.classList.remove("hidden");
+        offerList.innerHTML = activeCoupons.map(function(c) {
+          var isUnlocked = bill.subtotal >= c.minOrder;
+          var isApplied = bill.appliedObj && bill.appliedObj.code === c.code;
+          var pct = Math.min(100, Math.round((bill.subtotal / Math.max(1, c.minOrder)) * 100));
+          var discLabel = c.type === "flat" ? ("Flat ₹" + c.value + " OFF") : (c.value + "% OFF");
+          var remaining = Math.max(0, c.minOrder - bill.subtotal);
+
+          var upsellHtml = "";
+          if (!isUnlocked) {
+            var cheapItems = CAFE_DATA.menu.filter(function(m) { return m.available; }).sort(function(a, b) { return a.price - b.price; }).slice(0, 2);
+            if (cheapItems.length > 0) {
+              upsellHtml = '<div class="quick-add-upsell">' + cheapItems.map(function(ci) {
+                return '<button class="upsell-chip" onclick="quickAddUpsellItem(\'' + ci.id + '\')">+ ' + ci.nameEn + ' (₹' + ci.price + ')</button>';
+              }).join("") + '</div>';
+            }
+          }
+
+          return (
+            '<div class="offer-card-item ' + (isApplied ? "applied" : (isUnlocked ? "unlocked" : "")) + '">' +
+              '<div class="offer-card-top">' +
+                '<div>' +
+                  '<span class="coupon-badge">' + c.code + '</span> ' +
+                  '<strong style="font-size:0.85rem;">' + discLabel + '</strong>' +
+                '</div>' +
+                '<div>' +
+                  (isApplied
+                    ? '<button class="remove-pill-btn" onclick="removeAppliedCoupon()">Applied ✓</button>'
+                    : (isUnlocked
+                        ? '<button class="apply-pill-btn" onclick="selectOfferCoupon(\'' + c.code + '\')">APPLY</button>'
+                        : '<span style="font-size:0.74rem;color:var(--muted);font-weight:600;">🔒 Locked</span>')) +
+                '</div>' +
+              '</div>' +
+              '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+              '<div class="unlock-hint ' + (isUnlocked ? "done" : "") + '">' +
+                (isUnlocked
+                  ? ('✅ Unlocked on orders above ₹' + c.minOrder + (c.expiresAt ? ' • ⏳ ' + formatRemainingTime(c.expiresAt) : ''))
+                  : ('Add ₹' + remaining + ' more to unlock ' + discLabel + '!')) +
+              '</div>' +
+              upsellHtml +
+            '</div>'
+          );
+        }).join("");
+      } else {
+        offerSection.classList.add("hidden");
+      }
+
+      document.getElementById("billSubtotal").textContent = "₹" + bill.subtotal;
+      document.getElementById("billFinalTotal").textContent = "₹" + bill.finalTotal;
+
+      var hhRow = document.getElementById("hhDiscountRow");
+      if (bill.hhDiscount > 0) {
+        hhRow.classList.remove("hidden");
+        document.getElementById("billHHDiscount").textContent = "-₹" + bill.hhDiscount;
+      } else {
+        hhRow.classList.add("hidden");
+      }
+
+      var cpRow = document.getElementById("couponDiscountRow");
+      if (bill.couponDiscount > 0 && bill.appliedObj) {
+        cpRow.classList.remove("hidden");
+        document.getElementById("appliedCodeLabel").textContent = bill.appliedObj.code;
+        document.getElementById("billCouponDiscount").textContent = "-₹" + bill.couponDiscount;
+      } else {
+        cpRow.classList.add("hidden");
+      }
+
+      var upiId = CAFE_DATA.settings.upiId;
+      var upiSec = document.getElementById("upiSection");
+      if (upiId && bill.finalTotal > 0 && typeof QRCode !== "undefined") {
+        upiSec.classList.remove("hidden");
+        var upiUrl = "upi://pay?pa=" + encodeURIComponent(upiId) + "&pn=" + encodeURIComponent(CAFE_DATA.settings.cafeName) + "&am=" + bill.finalTotal + "&cu=INR";
+        document.getElementById("upiDeepLink").href = upiUrl;
+        var qrWrap = document.getElementById("upiQrContainer");
+        qrWrap.innerHTML = "";
+        new QRCode(qrWrap, { text: upiUrl, width: 120, height: 120 });
+      } else {
+        upiSec.classList.add("hidden");
+      }
+    }
+
+    function changeQty(idx, delta) {
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      updateCartBar();
+      if (cart.length === 0) closeCartModal();
+      else renderCartModal();
+    }
+
+    function sendServiceAlert(type) {
+      var tableNo = document.getElementById("orderTableInput").value || "1";
+      var text = type === "waiter"
+        ? "🔔 *Service Request* — *Table #" + tableNo + "* is calling a waiter at " + CAFE_DATA.settings.cafeName + "."
+        : "🧾 *Bill Request* — *Table #" + tableNo + "* has asked for the final bill at " + CAFE_DATA.settings.cafeName + ".";
+      window.open("https://wa.me/" + CAFE_DATA.settings.whatsapp + "?text=" + encodeURIComponent(text), "_blank");
+    }
+
+    function placeOrderOnWhatsApp() {
+      if (cart.length === 0) return;
+      var tableNo = document.getElementById("orderTableInput").value || "1";
+      var custName = document.getElementById("customerNameInput").value.trim() || "Guest";
+      var bill = calculateBill();
+      var totalDiscount = bill.hhDiscount + bill.couponDiscount;
+
+      var msg = "*NEW ORDER - " + CAFE_DATA.settings.cafeName + "*\n";
+      msg += "🪑 *Table #" + tableNo + "* | 👤 " + custName + "\n";
+      msg += "--------------------------\n";
+      cart.forEach(function(c) {
+        msg += "• " + c.qty + "x " + c.name + " (" + c.variant + ")";
+        if (c.addons.length) msg += " [+ " + c.addons.join(", ") + "]";
+        msg += " — ₹" + (c.unitPrice * c.qty) + "\n";
+      });
+      msg += "--------------------------\n";
+      if (bill.appliedObj) msg += "🎟️ Coupon Applied: *" + bill.appliedObj.code + "*\n";
+      if (totalDiscount > 0) msg += "Discount Savings: -₹" + totalDiscount + "\n";
+      msg += "*TOTAL PAYABLE: ₹" + bill.finalTotal + "*";
+
+      window.open("https://wa.me/" + CAFE_DATA.settings.whatsapp + "?text=" + encodeURIComponent(msg), "_blank");
+
+      cart = [];
+      appliedCouponCode = null;
+      updateCartBar();
+      closeCartModal();
+      document.getElementById("reviewModal").classList.remove("hidden");
+    }
+
+    function closeReviewModal() {
+      document.getElementById("reviewModal").classList.add("hidden");
+    }
+
+    // ================= SECRET ADMIN LOGIN & PANEL LOGIC =================
+    function showCustomerView() {
+      document.getElementById("ownerBuilderView").classList.add("hidden");
+      document.getElementById("customerAppView").classList.remove("hidden");
+      applyBrandAndTheme();
+      renderCustomerUI();
+      updateCartBar();
+    }
+
+    function showOwnerView() {
+      document.getElementById("customerAppView").classList.add("hidden");
+      document.getElementById("ownerBuilderView").classList.remove("hidden");
+
+      if (sessionStorage.getItem("cafe_admin_unlocked") === "1") {
+        document.getElementById("adminLoginScreen").classList.add("hidden");
+        document.getElementById("adminDashboardContent").classList.remove("hidden");
+        loadBuilderFields();
+      } else {
+        document.getElementById("adminLoginScreen").classList.remove("hidden");
+        document.getElementById("adminDashboardContent").classList.add("hidden");
+      }
+    }
+
+    function unlockAdminPanel() {
+      var entered = document.getElementById("adminPasswordInput").value;
+      var actual = CAFE_DATA.settings.adminPassword || "admin123";
+      if (entered === actual) {
+        sessionStorage.setItem("cafe_admin_unlocked", "1");
+        document.getElementById("adminLoginError").textContent = "";
+        document.getElementById("adminLoginScreen").classList.add("hidden");
+        document.getElementById("adminDashboardContent").classList.remove("hidden");
+        loadBuilderFields();
+      } else {
+        document.getElementById("adminLoginError").textContent = "Wrong password! Default is admin123";
+      }
+    }
+
+    function lockAdminPanel() {
+      sessionStorage.removeItem("cafe_admin_unlocked");
+      document.getElementById("adminPasswordInput").value = "";
+      document.getElementById("adminDashboardContent").classList.add("hidden");
+      document.getElementById("adminLoginScreen").classList.remove("hidden");
+    }
+
+    function defaultExpiryDateTime() {
+      var d = new Date(Date.now() + 4 * 60 * 60 * 1000);
+      var pad = function(n) { return n < 10 ? "0" + n : n; };
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    function loadBuilderFields() {
+      var s = CAFE_DATA.settings;
+      document.getElementById("cfgCafeName").value = s.cafeName;
+      document.getElementById("cfgWhatsapp").value = s.whatsapp;
+      document.getElementById("cfgUpiId").value = s.upiId || "";
+      document.getElementById("cfgBrandColor").value = s.brandColor;
+      document.getElementById("cfgOpenTime").value = s.openTime;
+      document.getElementById("cfgCloseTime").value = s.closeTime;
+      document.getElementById("cfgGoogleReview").value = s.googleReview;
+      document.getElementById("cfgInsta").value = s.instagram;
+      document.getElementById("cfgMaps").value = s.maps;
+      document.getElementById("cfgPhone").value = s.phone;
+      document.getElementById("cfgAdminPass").value = s.adminPassword || "admin123";
+
+      document.getElementById("cfgHhEnabled").checked = Boolean(CAFE_DATA.happyHour.enabled);
+      document.getElementById("cfgHhStart").value = CAFE_DATA.happyHour.start || "16:00";
+      document.getElementById("cfgHhEnd").value = CAFE_DATA.happyHour.end || "22:00";
+      document.getElementById("cfgHhPercent").value = CAFE_DATA.happyHour.percent || 15;
+      document.getElementById("cfgHhText").value = CAFE_DATA.happyHour.bannerText || "";
+
+      document.getElementById("newOfferExpiryInput").value = defaultExpiryDateTime();
+      document.getElementById("newCouponExpiryInput").value = defaultExpiryDateTime();
+
+      document.getElementById("ndCategory").innerHTML = CAFE_DATA.categories.map(function(c) {
+        return '<option value="' + c.id + '">' + c.en + '</option>';
+      }).join("");
+
+      renderAdminOffersAndCoupons();
+      renderBuilderMenu();
+    }
+
+    function applyConfigToPreview() {
+      CAFE_DATA.settings = {
+        cafeName: document.getElementById("cfgCafeName").value.trim() || "My Cafe",
+        whatsapp: document.getElementById("cfgWhatsapp").value.trim(),
+        upiId: document.getElementById("cfgUpiId").value.trim(),
+        brandColor: document.getElementById("cfgBrandColor").value,
+        openTime: document.getElementById("cfgOpenTime").value,
+        closeTime: document.getElementById("cfgCloseTime").value,
+        adminPassword: document.getElementById("cfgAdminPass").value.trim() || "admin123",
+        googleReview: document.getElementById("cfgGoogleReview").value.trim(),
+        instagram: document.getElementById("cfgInsta").value.trim(),
+        maps: document.getElementById("cfgMaps").value.trim(),
+        phone: document.getElementById("cfgPhone").value.trim()
+      };
+      persistCafeData();
+      applyBrandAndTheme();
+      renderCustomerUI();
+      showToast("✅ Settings Saved!");
+    }
+
+    function saveHappyHourConfig() {
+      CAFE_DATA.happyHour = {
+        enabled: document.getElementById("cfgHhEnabled").checked,
+        start: document.getElementById("cfgHhStart").value,
+        end: document.getElementById("cfgHhEnd").value,
+        percent: Number(document.getElementById("cfgHhPercent").value) || 10,
+        bannerText: document.getElementById("cfgHhText").value.trim() || "⚡ Happy Hour Active! Special Discount on Orders!"
+      };
+      persistCafeData();
+      renderCustomerUI();
+      showToast("✅ Happy Hour Saved!");
+    }
+
+    function addOfferBanner() {
+      var title = document.getElementById("newOfferBannerInput").value.trim();
+      var expiresAt = document.getElementById("newOfferExpiryInput").value;
+      if (!title) return alert("Enter offer banner text.");
+      if (!expiresAt) return alert("Select offer expiry date & time.");
+      CAFE_DATA.offers.push({ title: title, expiresAt: expiresAt });
+      persistCafeData();
+      document.getElementById("newOfferBannerInput").value = "";
+      renderAdminOffersAndCoupons();
+      renderCustomerUI();
+      showToast("✅ Offer Published! Will stay active until expiry.");
+    }
+
+    function removeOfferBanner(idx) {
+      CAFE_DATA.offers.splice(idx, 1);
+      persistCafeData();
+      renderAdminOffersAndCoupons();
+      renderCustomerUI();
+    }
+
+    function addCouponCode() {
+      var code = document.getElementById("newCouponCodeInput").value.trim().toUpperCase();
+      var type = document.getElementById("newCouponTypeInput").value;
+      var value = Number(document.getElementById("newCouponValInput").value);
+      var minOrder = Number(document.getElementById("newCouponMinInput").value) || 0;
+      var expiresAt = document.getElementById("newCouponExpiryInput").value;
+      if (!code || !value) return alert("Enter coupon code and discount value.");
+      if (!expiresAt) return alert("Select coupon expiry date & time.");
+
+      CAFE_DATA.coupons.push({ code: code, type: type, value: value, minOrder: minOrder, expiresAt: expiresAt });
+      persistCafeData();
+      document.getElementById("newCouponCodeInput").value = "";
+      document.getElementById("newCouponValInput").value = "";
+      document.getElementById("newCouponMinInput").value = "";
+      renderAdminOffersAndCoupons();
+      renderCustomerUI();
+      updateCartBar();
+      showToast("✅ Unlockable Coupon Added!");
+    }
+
+    function removeCouponCode(idx) {
+      CAFE_DATA.coupons.splice(idx, 1);
+      persistCafeData();
+      renderAdminOffersAndCoupons();
+      renderCustomerUI();
+      updateCartBar();
+    }
+
+    function renderAdminOffersAndCoupons() {
+      var offWrap = document.getElementById("adminOffersList");
+      offWrap.innerHTML = CAFE_DATA.offers.length
+        ? CAFE_DATA.offers.map(function(o, i) {
+            return '<span class="tag-chip">' + o.title + ' (' + formatRemainingTime(o.expiresAt) + ') <button onclick="removeOfferBanner(' + i + ')" class="close-btn">✕</button></span>';
+          }).join("")
+        : '<span style="font-size:0.8rem;color:var(--muted);">No offer banners yet. Add one above.</span>';
+
+      var cpWrap = document.getElementById("adminCouponsList");
+      cpWrap.innerHTML = CAFE_DATA.coupons.length
+        ? CAFE_DATA.coupons.map(function(c, i) {
+            var lbl = c.type === "flat" ? ("₹" + c.value + " OFF") : (c.value + "% OFF");
+            return '<span class="tag-chip">' + c.code + ' • ' + lbl + ' above ₹' + c.minOrder + ' (' + formatRemainingTime(c.expiresAt) + ') <button onclick="removeCouponCode(' + i + ')" class="close-btn">✕</button></span>';
+          }).join("")
+        : '<span style="font-size:0.8rem;color:var(--muted);">No unlockable coupons yet. Add one above.</span>';
+    }
+
+    // Menu Editor + Smart-Fit 4:3 Photo Upload (Centers full dish without zoom/cropping)
+    function toggleNewDishForm() {
+      document.getElementById("newDishBox").classList.toggle("hidden");
+      uploadedDishBase64 = "";
+      document.getElementById("ndImageFile").value = "";
+      document.getElementById("ndImagePreview").classList.add("hidden");
+    }
+
+    function handleDishPhotoUpload(event) {
+      var file = event.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function(e) {
+        var img = new Image();
+        img.onload = function() {
+          var targetW = 480;
+          var targetH = 360;
+          var canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          var ctx = canvas.getContext("2d");
+
+          // Fill soft neutral background so portrait/vertical photos fit completely without zooming
+          ctx.fillStyle = "#f1f5f9";
+          ctx.fillRect(0, 0, targetW, targetH);
+
+          var ratio = Math.min(targetW / img.width, targetH / img.height);
+          var drawW = img.width * ratio;
+          var drawH = img.height * ratio;
+          var offsetX = (targetW - drawW) / 2;
+          var offsetY = (targetH - drawH) / 2;
+
+          ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+          uploadedDishBase64 = canvas.toDataURL("image/jpeg", 0.82);
+
+          var prev = document.getElementById("ndImagePreview");
+          prev.src = uploadedDishBase64;
+          prev.classList.remove("hidden");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function parsePairs(str) {
+      if (!str.trim()) return [];
+      return str.split(",").map(function(pair) {
+        var parts = pair.split(":");
+        return { name: (parts[0] || "").trim(), price: Number(parts[1]) || 0 };
+      }).filter(function(x) { return x.name; });
+    }
+
+    function addNewDishToConfig() {
+      var nameEn = document.getElementById("ndNameEn").value.trim();
+      var price = Number(document.getElementById("ndPrice").value);
+      if (!nameEn || !price) return alert("Enter dish name and price.");
+
+      var variants = parsePairs(document.getElementById("ndVariants").value);
+      if (variants.length === 0) variants = [{ name: "Regular", price: 0 }];
+
+      CAFE_DATA.menu.unshift({
+        id: "item_" + Date.now(),
+        categoryId: document.getElementById("ndCategory").value,
+        nameEn: nameEn,
+        nameHi: document.getElementById("ndNameHi").value.trim() || nameEn,
+        descEn: document.getElementById("ndDescEn").value.trim() || "Freshly prepared house specialty.",
+        descHi: document.getElementById("ndDescEn").value.trim() || "ताज़ा तैयार विशेष व्यंजन।",
+        price: price,
+        type: document.getElementById("ndType").value,
+        bestseller: document.getElementById("ndBest").checked,
+        available: true,
+        image: uploadedDishBase64 || "https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80",
+        variants: variants,
+        addons: parsePairs(document.getElementById("ndAddons").value)
+      });
+
+      persistCafeData();
+      document.getElementById("ndNameEn").value = "";
+      document.getElementById("ndNameHi").value = "";
+      document.getElementById("ndPrice").value = "";
+      document.getElementById("ndDescEn").value = "";
+      document.getElementById("ndVariants").value = "";
+      document.getElementById("ndAddons").value = "";
+      document.getElementById("ndBest").checked = false;
+      toggleNewDishForm();
+      renderBuilderMenu();
+      renderCustomerUI();
+      showToast("✅ Dish Added with Smart-Fitted Photo!");
+    }
+
+    function renderBuilderMenu() {
+      document.getElementById("builderMenuList").innerHTML = CAFE_DATA.menu.map(function(item, idx) {
+        return (
+          '<div class="builder-item-row">' +
+            '<div style="display:flex;align-items:center;gap:10px;">' +
+              '<img src="' + item.image + '" style="width:56px;height:42px;border-radius:8px;object-fit:contain;background:var(--bg);border:1px solid var(--border);" />' +
+              '<div><strong>' + item.nameEn + '</strong> — ₹' + item.price + (item.bestseller ? " ⭐" : "") + '</div>' +
+            '</div>' +
+            '<div class="btn-group" style="align-items:center;">' +
+              '<label style="font-size:0.82rem;display:flex;align-items:center;gap:6px;">' +
+                '<input type="checkbox" ' + (item.available ? "checked" : "") + ' onchange="CAFE_DATA.menu[' + idx + '].available=this.checked;persistCafeData();renderBuilderMenu();renderCustomerUI();" style="width:auto;" />' +
+                '<span>' + (item.available ? "🟢 Available" : "🔴 Sold Out") + '</span>' +
+              '</label>' +
+              '<button onclick="CAFE_DATA.menu.splice(' + idx + ',1);persistCafeData();renderBuilderMenu();renderCustomerUI();" class="danger-btn">Remove</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("");
+    }
+
+    function exportStandaloneHTML() {
+      applyConfigToPreview();
+      // Bump storage key version automatically so every customer browser loads the newly exported menu/offers immediately
+      var newStorageVer = "cafe_qr_data_" + Date.now();
+      var docClone = document.documentElement.cloneNode(true);
+      docClone.querySelector("#customerAppView").classList.remove("hidden");
+      docClone.querySelector("#ownerBuilderView").classList.add("hidden");
+      docClone.querySelector("#adminLoginScreen").classList.remove("hidden");
+      docClone.querySelector("#adminDashboardContent").classList.add("hidden");
+      docClone.querySelector("#cartModal").classList.add("hidden");
+      docClone.querySelector("#customModal").classList.add("hidden");
+      docClone.querySelector("#reviewModal").classList.add("hidden");
+      docClone.querySelector("#toastBox").classList.add("hidden");
+      docClone.querySelector("#offersStrip").innerHTML = "";
+      docClone.querySelector("#categoryTabs").innerHTML = "";
+      docClone.querySelector("#menuGrid").innerHTML = "";
+
+      var cfgScript = docClone.querySelector("#cafeConfigScript");
+      cfgScript.textContent = "\n    var DEFAULT_CAFE_DATA = " + JSON.stringify(CAFE_DATA, null, 2) + ";\n  ";
+
+      var finalHtml = "<!DOCTYPE html>\n" + docClone.outerHTML;
+      finalHtml = finalHtml.replace(/var STORAGE_KEY = "[^"]+";/, 'var STORAGE_KEY = "cafe_qr_persistent_data_v18";');
+
+      var blob = new Blob([finalHtml], { type: "text/html" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "index.html";
+      a.click();
+      showToast("⬇ Downloaded updated index.html! Ready for Netlify.");
+    }
+
+    function setupSecretAdminAccess() {
+      var params = new URLSearchParams(window.location.search);
+      var isSecretUrl = params.get("admin") === "1" || window.location.hash === "#admin";
+      if (isSecretUrl) {
+        showOwnerView();
+      }
+      var tapCount = 0;
+      var tapTimer = null;
+      var trigger = document.getElementById("secretAdminTrigger");
+      if (trigger) {
+        trigger.addEventListener("click", function() {
+          tapCount++;
+          clearTimeout(tapTimer);
+          tapTimer = setTimeout(function() { tapCount = 0; }, 900);
+          if (tapCount >= 3) {
+            tapCount = 0;
+            showOwnerView();
+          }
+        });
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", function() {
+      initApp();
+      setupSecretAdminAccess();
+    });
+  </script>
+</body>
+</html>
