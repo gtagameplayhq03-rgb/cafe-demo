@@ -118,11 +118,27 @@
     .add-btn { background: var(--brand); color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.82rem; }
     .add-btn:disabled { background: #94a3b8; cursor: not-allowed; }
 
-    /* Quick Service Floating Buttons */
-    .quick-service-bar { position: fixed; bottom: 82px; right: 14px; display: flex; flex-direction: column; gap: 8px; z-index: 25; }
-    .service-btn { border: none; padding: 9px 14px; border-radius: 24px; font-size: 0.78rem; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
-    .waiter-btn { background: #0284c7; color: #fff; }
-    .bill-btn { background: #7c3aed; color: #fff; }
+    /* Clean Header Service Pills (Never overlaps menu items!) */
+    .service-pills-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .service-pill-btn {
+      flex: 1;
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .service-pill-btn:active { transform: scale(0.98); }
+    .waiter-btn { background: rgba(2, 132, 199, 0.12); color: #0284c7; border-color: rgba(2, 132, 199, 0.35); }
+    .bill-btn { background: rgba(124, 58, 237, 0.12); color: #7c3aed; border-color: rgba(124, 58, 237, 0.35); }
+    [data-theme="dark"] .waiter-btn { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }
+    [data-theme="dark"] .bill-btn { background: rgba(167, 139, 250, 0.16); color: #c4b5fd; border-color: rgba(167, 139, 250, 0.35); }
 
     /* Zomato/Swiggy Style Floating Cart + Offer Unlock Nudge */
     .floating-cart-wrap {
@@ -272,6 +288,15 @@
         </div>
       </div>
 
+      <div class="service-pills-row">
+        <button onclick="sendServiceAlert('waiter')" class="service-pill-btn waiter-btn">
+          🔔 <span data-i18n="callWaiter">Call Waiter</span>
+        </button>
+        <button onclick="sendServiceAlert('bill')" class="service-pill-btn bill-btn">
+          🧾 <span data-i18n="askBill">Ask for Bill</span>
+        </button>
+      </div>
+
       <div class="search-bar-wrap">
         <input type="text" id="searchInput" placeholder="Search coffee, burgers, desserts..." />
         <label class="veg-toggle">
@@ -288,15 +313,7 @@
       <div id="menuGrid" class="menu-grid"></div>
     </main>
 
-    <!-- Call Waiter & Ask Bill Floating Buttons -->
-    <div class="quick-service-bar">
-      <button onclick="sendServiceAlert('waiter')" class="service-btn waiter-btn">
-        🔔 <span data-i18n="callWaiter">Call Waiter</span>
-      </button>
-      <button onclick="sendServiceAlert('bill')" class="service-btn bill-btn">
-        🧾 <span data-i18n="askBill">Ask for Bill</span>
-      </button>
-    </div>
+
 
     <!-- Zomato/Swiggy Style Floating Cart + Live Offer Unlock Strip -->
     <div id="floatingCartWrap" class="floating-cart-wrap hidden">
